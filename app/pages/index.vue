@@ -19,10 +19,6 @@
           <span>Save</span>
         </button>
         <span class="topbar-separator">|</span>
-        <button class="topbar-action-btn flex items-center gap-1">
-          <Icon name="lucide:share-2" />
-          <span>Share</span>
-        </button>
         <button @click="toggleAiDrawer" class="topbar-action-btn font-bold flex items-center gap-1 text-purple-600">
           <Icon name="lucide:sparkles" />
           <span>AI Analyze</span>
@@ -40,8 +36,7 @@
       <div class="workspace-body flex-grow overflow-y-auto px-10 md:px-20 transition-all duration-300">
         <div class="editor-container mx-auto">
           <!-- If note is loaded -->
-          <div v-if="noteId" class="note-editor">
-            <!-- Page Cover Spacer -->
+          <div v-if="noteId" class="note-editor" @paste="handlePaste">
             <div class="page-cover-spacer"></div>
 
             <!-- Page Icon -->
@@ -96,6 +91,21 @@
                   ></div>
                 </div>
 
+                <!-- Image Block -->
+                <div v-else-if="item.type === 'image'" @click="activeBlockIdx = idx" class="notion-block block-image my-2 relative group w-full flex justify-center bg-gray-50/50 dark:bg-gray-900/30 p-2 rounded border border-dashed border-gray-200 dark:border-gray-800">
+                  <div class="relative max-w-full">
+                    <img :src="item.content" alt="Uploaded Image" class="max-h-[350px] object-contain rounded shadow-sm" />
+                    <!-- Trash Button -->
+                    <button 
+                      @click="removeImageBlock(idx, item.content)" 
+                      class="absolute top-2 right-2 bg-red-600 hover:bg-red-700 text-white rounded-full p-1.5 shadow-md flex items-center justify-center transition" 
+                      title="Xóa hình ảnh"
+                    >
+                      <Icon name="lucide:trash-2" class="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
                 <!-- Text Block -->
                 <div v-else class="notion-block block-text">
                   <Icon name="lucide:grip-vertical" class="text-block-bullet" />
@@ -127,9 +137,24 @@
                   <Icon name="lucide:plus" />
                   <span>Add To-do List</span>
                 </button>
+                
+                <!-- Add Image Button -->
+                <input 
+                  type="file" 
+                  ref="imageFileInput" 
+                  accept="image/*" 
+                  @change="handleImageFileChange" 
+                  style="display: none" 
+                />
+                <button @click="triggerImageUpload" class="add-block-btn flex items-center gap-1">
+                  <Icon name="lucide:image" class="text-blue-500" />
+                  <span>Add Image</span>
+                </button>
               </div>
             </div>
           </div>
+
+
 
           <!-- If no note selected (Default Landing Page) -->
           <div v-else class="no-note-selected flex flex-col items-center justify-center h-full py-20 text-center">
@@ -330,9 +355,25 @@
       </div>
 
       <!-- AI loading state -->
-      <div v-else-if="aiStage === 'loading'" class="ai-loading-container p-4 flex flex-col items-center justify-center gap-3 w-64 text-center">
-        <Icon name="lucide:sparkles" class="w-8 h-8 text-purple-500 animate-spin" />
-        <span class="text-xs font-medium text-[var(--text-secondary)]">Gemini is writing...</span>
+      <div v-else-if="aiStage === 'loading'" class="ai-loading-container w-72 flex flex-col overflow-hidden">
+        <!-- Progress Bar at top of popup -->
+        <div class="ai-progress-bar">
+          <div class="ai-progress-bar-fill"></div>
+        </div>
+        
+        <div class="p-4 flex flex-col gap-3">
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-purple-600">
+            <Icon name="lucide:sparkles" class="w-4 h-4 text-purple-500 animate-spin" />
+            <span>Gemini is writing...</span>
+          </div>
+          
+          <!-- Pulsing Shimmer Text Skeletons -->
+          <div class="skeleton-lines space-y-2.5">
+            <div class="skeleton-line w-full h-3 bg-gray-200 dark:bg-gray-800 rounded"></div>
+            <div class="skeleton-line w-[90%] h-3 bg-gray-200 dark:bg-gray-800 rounded"></div>
+            <div class="skeleton-line w-[70%] h-3 bg-gray-200 dark:bg-gray-800 rounded"></div>
+          </div>
+        </div>
       </div>
 
       <!-- AI result display state -->
@@ -352,15 +393,15 @@
         </div>
         
         <div class="action-buttons flex items-center justify-between gap-2 text-xs">
-          <button @click="acceptAiReplace" class="action-btn replace-btn flex items-center justify-center gap-1 flex-1 py-1.5 bg-purple-600 text-white rounded font-medium hover:bg-purple-700">
+          <button @mousedown.prevent="acceptAiReplace" class="action-btn replace-btn flex items-center justify-center gap-1 flex-1 py-1.5 bg-purple-600 text-white rounded font-medium hover:bg-purple-700">
             <Icon name="lucide:check" class="w-3.5 h-3.5" />
             <span>Replace</span>
           </button>
-          <button @click="acceptAiInsert" class="action-btn insert-btn flex items-center justify-center gap-1 flex-1 py-1.5 border border-[var(--border-color)] rounded font-medium hover:bg-[var(--hover-bg)] text-[var(--text-primary)]">
+          <button @mousedown.prevent="acceptAiInsert" class="action-btn insert-btn flex items-center justify-center gap-1 flex-1 py-1.5 border border-[var(--border-color)] rounded font-medium hover:bg-[var(--hover-bg)] text-[var(--text-primary)]">
             <Icon name="lucide:corner-right-down" class="w-3.5 h-3.5" />
             <span>Insert</span>
           </button>
-          <button @click="showSelectionToolbar = false" class="action-btn discard-btn flex items-center justify-center gap-1 py-1.5 px-2.5 border border-red-200 text-red-500 rounded font-medium hover:bg-red-50 dark:hover:bg-red-950/20 dark:border-red-900/50">
+          <button @mousedown.prevent="showSelectionToolbar = false" class="action-btn discard-btn flex items-center justify-center gap-1 py-1.5 px-2.5 border border-red-200 text-red-500 rounded font-medium hover:bg-red-50 dark:hover:bg-red-950/20 dark:border-red-900/50">
             <Icon name="lucide:trash-2" class="w-3.5 h-3.5" />
           </button>
         </div>
@@ -442,7 +483,7 @@ const loadNoteDetail = async (id) => {
       order: detail.order || 0,
       items: (detail.items || []).map(it => ({
         type: it.type,
-        content: convertMarkdownToHtml(it.content),
+        content: unescapeHtml(convertMarkdownToHtml(it.content)),
         is_done: it.is_done,
         order: it.order
       }))
@@ -598,6 +639,7 @@ const aiResult = ref('')
 const aiRunning = ref(false)
 const aiStage = ref('menu') // 'menu' | 'loading' | 'result'
 const customPromptInputRef = ref(null)
+const savedRange = ref(null)
 
 const handleTextSelection = (event, blockIdx) => {
   setTimeout(() => {
@@ -607,6 +649,9 @@ const handleTextSelection = (event, blockIdx) => {
       if (text.trim().length > 0) {
         selectedText.value = text
         selectedBlockIndex.value = blockIdx
+        
+        // Save cloned range
+        savedRange.value = selection.getRangeAt(0).cloneRange()
         
         const range = selection.getRangeAt(0)
         const rect = range.getBoundingClientRect()
@@ -669,20 +714,21 @@ const applyFormatting = (format) => {
 }
 
 const runAiSelectionCommand = async (commandType, customText = '') => {
-  if (!selectedText.value) return
+  const textToProcess = (savedRange.value ? savedRange.value.toString() : '') || selectedText.value
+  if (!textToProcess) return
   
   aiStage.value = 'loading'
   aiRunning.value = true
   
   let promptText = ''
   if (commandType === 'improve') {
-    promptText = `Hãy cải thiện văn bản sau để chuyên nghiệp và trôi chảy hơn, chỉ trả về văn bản đã cải thiện:\n"${selectedText.value}"`
+    promptText = `Hãy cải thiện văn bản sau để chuyên nghiệp và trôi chảy hơn, chỉ trả về văn bản đã cải thiện:\n"${textToProcess}"`
   } else if (commandType === 'proofread') {
-    promptText = `Hãy sửa lỗi chính tả và ngữ pháp trong văn bản sau, giữ nguyên ý nghĩa cốt lõi và chỉ trả về văn bản đã sửa:\n"${selectedText.value}"`
+    promptText = `Hãy sửa lỗi chính tả và ngữ pháp trong văn bản sau, giữ nguyên ý nghĩa cốt lõi và chỉ trả về văn bản đã sửa:\n"${textToProcess}"`
   } else if (commandType === 'explain') {
-    promptText = `Giải thích ngắn gọn ý nghĩa của đoạn văn bản sau bằng 1-2 câu:\n"${selectedText.value}"`
+    promptText = `Giải thích ngắn gọn ý nghĩa của đoạn văn bản sau bằng 1-2 câu:\n"${textToProcess}"`
   } else if (commandType === 'custom') {
-    promptText = `Thực hiện yêu cầu sau trên văn bản: "${customText}".\nVăn bản gốc:\n"${selectedText.value}"\nChỉ trả về văn bản kết quả sau khi thực hiện yêu cầu.`
+    promptText = `Thực hiện yêu cầu sau trên văn bản: "${customText}".\nVăn bản gốc:\n"${textToProcess}"\nChỉ trả về văn bản kết quả sau khi thực hiện yêu cầu.`
   }
   
   try {
@@ -707,22 +753,40 @@ const runAiSelectionCommand = async (commandType, customText = '') => {
 }
 
 const acceptAiReplace = () => {
-  if (selectedBlockIndex.value === null) return
-  const item = note.value.items[selectedBlockIndex.value]
-  if (!item) return
-  
-  const original = item.content || ''
-  item.content = original.substring(0, selectedStart.value) + aiResult.value + original.substring(selectedEnd.value)
-  handleAutoSave()
+  const range = savedRange.value
+  if (range) {
+    range.deleteContents()
+    
+    // Parse markdown to HTML nodes and insert them
+    const container = document.createElement('div')
+    container.innerHTML = convertMarkdownToHtml(aiResult.value)
+    
+    const fragment = document.createDocumentFragment()
+    while (container.firstChild) {
+      fragment.appendChild(container.firstChild)
+    }
+    range.insertNode(fragment)
+    
+    if (selectedBlockIndex.value !== null) {
+      const blockEl = document.getElementById(`block-${selectedBlockIndex.value}`)
+      if (blockEl) {
+        note.value.items[selectedBlockIndex.value].content = blockEl.innerHTML
+        handleAutoSave()
+      }
+    }
+  } else if (selectedBlockIndex.value !== null) {
+    note.value.items[selectedBlockIndex.value].content = convertMarkdownToHtml(aiResult.value)
+    handleAutoSave()
+  }
   showSelectionToolbar.value = false
-  adjustAllTextareas()
+  savedRange.value = null
 }
 
 const acceptAiInsert = () => {
   if (selectedBlockIndex.value === null) return
   note.value.items.splice(selectedBlockIndex.value + 1, 0, {
     type: 'text',
-    content: aiResult.value,
+    content: convertMarkdownToHtml(aiResult.value),
     is_done: false,
     order: selectedBlockIndex.value + 1
   })
@@ -733,7 +797,6 @@ const acceptAiInsert = () => {
   
   handleAutoSave()
   showSelectionToolbar.value = false
-  adjustAllTextareas()
 }
 
 const handleGlobalKeyDown = (e) => {
@@ -779,7 +842,31 @@ const focusBlock = async (idx) => {
   }
 }
 
+const unescapeHtml = (text) => {
+  if (!text) return ''
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+}
+
 const convertMarkdownToHtml = (text) => {
+  if (!text) return ''
+  let html = text
+  
+  // Convert markdown to HTML tags - DO NOT ESCAPE < or > for note blocks!
+  html = html.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>')
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+  html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>')
+  html = html.replace(/~~([^~]+)~~/g, '<del>$1</del>')
+  html = html.replace(/`([^`]+)`/g, '<code class="bg-gray-100 dark:bg-gray-800 px-1 py-0.5 rounded text-red-500 font-mono text-xs">$1</code>')
+  
+  return html
+}
+
+const renderMarkdown = (text) => {
   if (!text) return ''
   let html = text
     .replace(/&/g, '&amp;')
@@ -810,10 +897,6 @@ const convertMarkdownToHtml = (text) => {
   html = html.replace(/\n/g, '<br>')
   
   return html
-}
-
-const renderMarkdown = (text) => {
-  return convertMarkdownToHtml(text)
 }
 
 // AI Helper Functions
@@ -887,11 +970,134 @@ const analyzeCurrentPage = async () => {
 const insertAiResponseAsBlock = (content) => {
   note.value.items.push({
     type: 'text',
-    content: content,
+    content: convertMarkdownToHtml(content),
     is_done: false,
     order: note.value.items.length
   })
   handleAutoSave()
+}
+
+const handlePaste = async (event) => {
+  const clipboardItems = event.clipboardData?.items
+  if (!clipboardItems) return
+
+  for (let i = 0; i < clipboardItems.length; i++) {
+    const item = clipboardItems[i]
+    if (item.type.indexOf('image') !== -1) {
+      // It's an image! Prevent default paste
+      event.preventDefault()
+      const file = item.getAsFile()
+      if (!file) continue
+
+      saveStatus.value = 'Uploading image...'
+      
+      try {
+        const formData = new FormData()
+        formData.append('file', file)
+
+        const res = await api.post('/storage/upload', formData)
+        
+        if (res && res.file_url) {
+          // Success! Add image block
+          const newBlock = {
+            type: 'image',
+            content: res.file_url,
+            is_done: false,
+            order: note.value.items.length
+          }
+          
+          let insertIndex = note.value.items.length
+          if (activeBlockIdx.value !== null) {
+            insertIndex = activeBlockIdx.value + 1
+          }
+          
+          note.value.items.splice(insertIndex, 0, newBlock)
+          
+          // Re-index orders
+          note.value.items.forEach((it, idx) => {
+            it.order = idx
+          })
+          
+          await triggerSave()
+          saveStatus.value = 'Image pasted successfully'
+        }
+      } catch (err) {
+        console.error(err)
+        saveStatus.value = 'Failed to upload image'
+      }
+    }
+  }
+}
+
+const removeImageBlock = async (index, fileUrl) => {
+  // 1. Remove from local list
+  note.value.items.splice(index, 1)
+  note.value.items.forEach((item, idx) => {
+    item.order = idx
+  })
+  
+  // 2. Auto save
+  await triggerSave()
+  
+  // 3. Delete from GCS in background
+  try {
+    await api.delete(`/storage/delete?file_url=${encodeURIComponent(fileUrl)}`)
+  } catch (err) {
+    console.error("Failed to delete file from GCS:", err)
+  }
+}
+
+const imageFileInput = ref(null)
+
+const triggerImageUpload = () => {
+  imageFileInput.value?.click()
+}
+
+const handleImageFileChange = async (event) => {
+  const file = event.target.files?.[0]
+  if (!file) return
+
+  saveStatus.value = 'Uploading image...'
+  
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    const res = await api.post('/storage/upload', formData)
+    
+    if (res && res.file_url) {
+      // Success! Add image block
+      const newBlock = {
+        type: 'image',
+        content: res.file_url,
+        is_done: false,
+        order: note.value.items.length
+      }
+      
+      let insertIndex = note.value.items.length
+      if (activeBlockIdx.value !== null) {
+        insertIndex = activeBlockIdx.value + 1
+      }
+      
+      note.value.items.splice(insertIndex, 0, newBlock)
+      
+      // Re-index orders
+      note.value.items.forEach((it, idx) => {
+        it.order = idx
+      })
+      
+      await triggerSave()
+      saveStatus.value = 'Image added successfully'
+    }
+  } catch (err) {
+    console.error(err)
+    saveStatus.value = 'Failed to upload image'
+  } finally {
+    // Reset file input value
+    if (event.target) {
+      event.target.value = ''
+    }
+  }
 }
 </script>
 
@@ -1330,8 +1536,15 @@ const insertAiResponseAsBlock = (content) => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  width: 250px;
   transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.toolbar-menu-content {
+  width: 250px;
+}
+
+.ai-result-container {
+  width: 288px;
 }
 
 .format-btn {
@@ -1436,5 +1649,48 @@ const insertAiResponseAsBlock = (content) => {
   padding: 1px 3px;
   border-radius: 3px;
   font-family: monospace;
+}
+
+/* Shimmer Progress bar & skeleton loaders */
+.ai-progress-bar {
+  width: 100%;
+  height: 3px;
+  background: var(--border-color);
+  position: relative;
+  overflow: hidden;
+}
+
+.ai-progress-bar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), #a855f7, var(--primary));
+  width: 50%;
+  animation: progress-slide 1.5s infinite linear;
+}
+
+@keyframes progress-slide {
+  0% {
+    left: -50%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.skeleton-line {
+  background: linear-gradient(90deg, var(--border-color) 25%, var(--hover-bg) 50%, var(--border-color) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 </style>

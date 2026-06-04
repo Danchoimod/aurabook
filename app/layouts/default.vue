@@ -1,7 +1,7 @@
 <template>
   <div class="app-layout" :data-theme="theme">
     <!-- Sidebar -->
-    <aside v-if="auth.isAuthenticated.value" class="sidebar">
+    <aside v-if="auth.isAuthenticated" class="sidebar">
       <!-- Workspace Switcher -->
       <div class="workspace-header">
         <div class="workspace-avatar">
@@ -25,18 +25,6 @@
         </NuxtLink>
       </div>
 
-      <!-- Section: Meetings -->
-      <div class="sidebar-section">
-        <div class="section-title">Meetings</div>
-        <div class="menu-item disabled">
-          <Icon name="lucide:calendar" class="menu-icon" />
-          <span class="menu-label">Connect calendar</span>
-        </div>
-        <div class="menu-item disabled">
-          <Icon name="lucide:mic" class="menu-icon" />
-          <span class="menu-label">New AI meeting note</span>
-        </div>
-      </div>
 
       <!-- Section: Recents / Notes List -->
       <div class="sidebar-section">
@@ -89,19 +77,6 @@
         </div>
       </div>
 
-      <!-- Section: Agents -->
-      <div class="sidebar-section">
-        <div class="section-title">Agents</div>
-        <NuxtLink to="/gemini" class="menu-item" active-class="active">
-          <Icon name="lucide:bot" class="menu-icon" />
-          <span class="menu-label">Gemini AI</span>
-        </NuxtLink>
-        <div class="menu-item disabled">
-          <Icon name="lucide:plus" class="menu-icon" />
-          <span class="menu-label">New agent</span>
-        </div>
-      </div>
-
       <!-- Sidebar Footer -->
       <div class="sidebar-footer">
         <div class="footer-actions">
@@ -118,7 +93,7 @@
     </aside>
 
     <!-- Main Container -->
-    <main class="main-container" :class="{ 'no-sidebar': !auth.isAuthenticated.value }">
+    <main class="main-container" :class="{ 'no-sidebar': !auth.isAuthenticated }">
       <slot />
     </main>
   </div>

@@ -80,7 +80,7 @@
 import { ref } from 'vue'
 
 definePageMeta({
-  layout: 'default'
+  layout: false
 })
 
 const api = useApi()

@@ -24,7 +24,10 @@
         </div>
 
         <div class="form-group">
-          <label for="password">Password</label>
+          <div class="label-row">
+            <label for="password">Password</label>
+            <NuxtLink to="/forgot-password" class="forgot-link">Forgot password?</NuxtLink>
+          </div>
           <input 
             type="password" 
             id="password" 
@@ -52,7 +55,7 @@
 import { ref } from 'vue'
 
 definePageMeta({
-  layout: 'default'
+  layout: false
 })
 
 const auth = useAuth()
@@ -131,10 +134,26 @@ h1 {
   gap: 6px;
 }
 
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 .form-group label {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
+}
+
+.forgot-link {
+  font-size: 12px;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
 }
 
 .notion-input {
